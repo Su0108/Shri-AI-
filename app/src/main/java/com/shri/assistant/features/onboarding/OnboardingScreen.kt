@@ -1,5 +1,6 @@
 package com.shri.assistant.features.onboarding
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +34,7 @@ import kotlinx.coroutines.launch
 private data class OnboardingPage(val title: String, val body: String, val points: List<String>)
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 fun OnboardingScreen(onFinished: () -> Unit) {
     val pages = remember {
         listOf(
