@@ -26,5 +26,10 @@ object ShriPrefs {
     fun setTtsPitch(ctx: Context, value: Float) = prefs(ctx).edit().putFloat("tts_pitch", value).apply()
     fun setTtsVoice(ctx: Context, name: String?) = prefs(ctx).edit().putString("tts_voice", name).apply()
 
+    /** Master switch: when off, SHRI never performs tasks (Permission center). */
+    fun actionsEnabled(ctx: Context) = prefs(ctx).getBoolean("actions_enabled", true)
+    fun setActionsEnabled(ctx: Context, value: Boolean) =
+        prefs(ctx).edit().putBoolean("actions_enabled", value).apply()
+
     fun ttsSettings(ctx: Context) = TtsSettings(ttsSpeed(ctx), ttsPitch(ctx), ttsVoice(ctx))
 }

@@ -107,3 +107,31 @@ fun CommandHistoryItem(text: String, outcome: String, modifier: Modifier = Modif
         Text(outcome, style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary)
     }
 }
+
+@Composable
+fun TaskCard(
+    title: String,
+    risk: String,
+    status: String,
+    time: String,
+    heard: String,
+    result: String,
+    isError: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    ShriCard(modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(
+                status,
+                style = MaterialTheme.typography.labelLarge,
+                color = if (isError) ShriColors.Coral else ShriColors.Gold,
+            )
+        }
+        Text("$risk, $time", style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary)
+        Text("You said: $heard", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+        if (result.isNotBlank()) {
+            Text(result, style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}

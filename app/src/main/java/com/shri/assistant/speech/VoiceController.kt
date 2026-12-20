@@ -10,16 +10,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.shri.assistant.automation.ActionExecutor
+import com.shri.assistant.automation.CommandParser
+import com.shri.assistant.automation.ExecutionResult
+import com.shri.assistant.automation.TaskRecord
+import com.shri.assistant.automation.TaskStatus
 import com.shri.assistant.data.ShriPrefs
 import com.shri.assistant.designsystem.AssistantState
 import com.shri.assistant.tts.TtsSpeaker
 import com.shri.assistant.tts.speechLocale
-
-data class HistoryEntry(val text: String, val outcome: String)
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
- * Phase 2: listens with Android's SpeechRecognizer, shows the transcript, and repeats it back.
- * It does not understand commands yet and does not verify who is speaking (Phase 3/4).
+ * Listens (SpeechRecognizer), understands the command (CommandParser), runs it through the
+ * allowlisted ActionExecutor and speaks the real result. It does not verify who is speaking
+ * yet (Phase 3B), so only low-risk actions exist.
  */
 class VoiceController(private val context: Context) {
     var state by mutableStateOf(AssistantState.Idle)
@@ -34,10 +46,12 @@ class VoiceController(private val context: Context) {
         private set
     var level by mutableStateOf(0.3f)
         private set
-    val history = mutableStateListOf<HistoryEntry>()
+    val history = mutableStateListOf<TaskRecord>()
 
     private var recognizer: SpeechRecognizer? = null
     private val speaker = TtsSpeaker(context)
+    private val executor = ActionExecutor(context)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var language = "Banglish"
     private var cancelled = false
 
@@ -48,7 +62,9 @@ class VoiceController(private val context: Context) {
     }
 
     fun startListening(language: String) {
-        if (state == AssistantState.Listening || state == AssistantState.Thinking) return
+        if (state == AssistantState.Listening || state == AssistantState.Thinking ||
+            state == AssistantState.Executing
+        ) return
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             fail("Speech recognition isn't available on this phone. Install or enable the Google app.")
             return
@@ -102,13 +118,14 @@ class VoiceController(private val context: Context) {
 
     /** The app left the screen: never keep the microphone open in the background. */
     fun onAppBackground() {
-        if (state == AssistantState.Listening) cancel() else speaker.stop()
+        if (state == AssistantState.Listening) cancel()
     }
 
     fun release() {
         recognizer?.destroy()
         recognizer = null
         speaker.shutdown()
+        scope.cancel()
     }
 
     private fun fail(text: String) {
@@ -116,6 +133,8 @@ class VoiceController(private val context: Context) {
         level = 0.3f
         state = AssistantState.Failed
     }
+
+    private fun now(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
 
     private fun handleResult(text: String?) {
         if (text.isNullOrBlank()) {
@@ -125,21 +144,43 @@ class VoiceController(private val context: Context) {
         transcript = text
         partialText = null
         level = 0.3f
-        val replyText = if (language == "Bengali") "আপনি বলেছেন: $text" else "You said: $text"
-        reply = replyText
-        history.add(0, HistoryEntry(text, "Heard. Understanding commands arrives in a later phase."))
         message = null
-        speaker.speak(
-            text = replyText,
-            locale = speechLocale(language),
-            settings = ShriPrefs.ttsSettings(context),
-            onStart = { state = AssistantState.Speaking },
-            onDone = { state = AssistantState.Completed },
-            onUnavailable = {
-                message = it
-                state = AssistantState.Completed
-            },
-        )
+        reply = null
+
+        val plan = CommandParser.parse(text)
+        history.add(0, TaskRecord(plan.id, text, plan.label, plan.risk, TaskStatus.Running, "", now()))
+        state = AssistantState.Executing
+
+        scope.launch {
+            val bengali = language == "Bengali"
+            val result: ExecutionResult =
+                if (plan.action.executable && !ShriPrefs.actionsEnabled(context)) {
+                    ExecutionResult(
+                        TaskStatus.Cancelled,
+                        if (bengali) "কাজ করা বন্ধ রাখা আছে। Permission center থেকে চালু করুন।"
+                        else "Tasks are paused. Turn them on in the Permission center.",
+                    )
+                } else {
+                    executor.execute(plan, bengali)
+                }
+            val idx = history.indexOfFirst { it.id == plan.id }
+            if (idx >= 0) history[idx] = history[idx].copy(status = result.status, result = result.message)
+            reply = result.message
+
+            val finalState =
+                if (result.status == TaskStatus.Completed) AssistantState.Completed else AssistantState.Failed
+            speaker.speak(
+                text = result.message,
+                locale = speechLocale(language),
+                settings = ShriPrefs.ttsSettings(context),
+                onStart = { state = AssistantState.Speaking },
+                onDone = { state = finalState },
+                onUnavailable = {
+                    message = it
+                    state = finalState
+                },
+            )
+        }
     }
 
     private fun handleError(code: Int) {

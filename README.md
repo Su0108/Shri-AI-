@@ -64,3 +64,23 @@ Voice settings screen (Dashboard -> Voice settings): language, speaking speed, p
 choice among the voices installed on the phone, a Test voice button and reset. Android
 does not label voices as male/female, so the choice is by listening.
 Owner voice enrollment and recognition (3B) are not built yet.
+
+## Phase 4: tasks
+
+Say a command after tapping the button. SHRI parses it (rule-based, Bengali / English /
+Banglish), checks risk and the "Let SHRI perform tasks" switch (Permission center), runs
+it through the allowlist in `automation/`, and speaks the real result.
+
+| Command (example) | What SHRI does | How |
+|---|---|---|
+| Open YouTube / ইউটিউব খোলো | Opens an installed app | Launch intent |
+| Set a 5 minute timer | Asks the clock app for a timer | `AlarmClock.ACTION_SET_TIMER` |
+| Set an alarm for 7:30 am | Asks the clock app for an alarm | `AlarmClock.ACTION_SET_ALARM` |
+| Open wifi settings | Opens that settings page | Documented settings intents |
+| Pause the music / play / next | Sends a media key | `AudioManager.dispatchMediaKeyEvent` |
+
+Honesty rules: pause/play are checked afterwards (`isMusicActive`); for timers, alarms,
+next/previous Android gives no confirmation, so SHRI says it *asked* or *sent* the
+command. Messages, calls, payments and deleting are recognized and blocked; they need
+confirmation UI that does not exist yet. Owner-voice verification (Phase 3B) is not
+built, so any speaker can run these low-risk tasks.

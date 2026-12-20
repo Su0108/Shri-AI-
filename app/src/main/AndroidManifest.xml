@@ -3,11 +3,18 @@
 
     <!-- Requested just in time from the Voice setup screen, never at launch. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Normal permission, granted at install: lets SHRI ask the clock app for timers and alarms. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <!-- Android 11+: lets SHRI find the phone's speech recognizer and text-to-speech engine. -->
     <queries>
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <!-- Lets SHRI list launchable apps so "open YouTube" can find the right one. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

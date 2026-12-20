@@ -34,23 +34,25 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.shri.assistant.automation.TaskStatus
 import com.shri.assistant.data.ShriPrefs
 import com.shri.assistant.designsystem.AssistantState
 import com.shri.assistant.designsystem.AssistantStatus
 import com.shri.assistant.designsystem.AudioWaveform
-import com.shri.assistant.designsystem.CommandHistoryItem
-import com.shri.assistant.designsystem.PermissionCard
 import com.shri.assistant.designsystem.SHRIVoiceOrb
 import com.shri.assistant.designsystem.SectionTitle
 import com.shri.assistant.designsystem.ShriCard
 import com.shri.assistant.designsystem.ShriColors
+import com.shri.assistant.designsystem.TaskCard
 import com.shri.assistant.designsystem.TranscriptBubble
 import com.shri.assistant.features.voice.hasMicPermission
-import com.shri.assistant.features.voice.openAppSettings
 import com.shri.assistant.speech.VoiceController
 
 @Composable
-fun DashboardScreen(onOpenVoiceSetup: () -> Unit, onOpenVoiceSettings: () -> Unit) {
+fun DashboardScreen(
+    onOpenVoiceSettings: () -> Unit,
+    onOpenPermissions: () -> Unit,
+) {
     val ctx = LocalContext.current
     val controller = remember { VoiceController(ctx.applicationContext) }
     val language = remember { ShriPrefs.language(ctx) }
@@ -76,6 +78,7 @@ fun DashboardScreen(onOpenVoiceSetup: () -> Unit, onOpenVoiceSettings: () -> Uni
 
     val state = controller.state
     val listening = state == AssistantState.Listening
+    val busy = state == AssistantState.Thinking || state == AssistantState.Executing
 
     Column(
         Modifier.fillMaxSize().background(ShriColors.Background)
@@ -129,10 +132,18 @@ fun DashboardScreen(onOpenVoiceSetup: () -> Unit, onOpenVoiceSettings: () -> Uni
                     if (micGranted) controller.startListening(language)
                     else launcher.launch(Manifest.permission.RECORD_AUDIO)
                 },
-                enabled = state != AssistantState.Thinking,
+                enabled = !busy,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ShriColors.Pink),
-            ) { Text(if (state == AssistantState.Thinking) "Thinking..." else "Tap to talk") }
+            ) {
+                Text(
+                    when (state) {
+                        AssistantState.Thinking -> "Thinking..."
+                        AssistantState.Executing -> "Working..."
+                        else -> "Tap to talk"
+                    },
+                )
+            }
         }
 
         TranscriptBubble(text = controller.partialText ?: controller.transcript)
@@ -145,10 +156,17 @@ fun DashboardScreen(onOpenVoiceSetup: () -> Unit, onOpenVoiceSettings: () -> Uni
         }
 
         ShriCard {
+            Text("What you can say", style = MaterialTheme.typography.titleMedium)
             Text(
-                "For now SHRI hears you and repeats what you said. Understanding commands and doing tasks comes in later phases. " +
-                    "SHRI also doesn't check who is speaking yet, so anyone can talk to it.",
+                "Open YouTube. Set a 5 minute timer. Set an alarm for 7:30 am. Open wifi settings. Pause the music. " +
+                    "Bengali works too, for example: ইউটিউব খোলো, ৫ মিনিটের টাইমার দাও।",
                 style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Text(
+                "SHRI doesn't check who is speaking yet, so only low-risk tasks exist. Messages, calls, payments and deleting are blocked.",
+                style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
+                modifier = Modifier.padding(top = 8.dp),
             )
             Text(
                 "Your phone's speech service may send your voice to Google to turn it into text.",
@@ -157,28 +175,32 @@ fun DashboardScreen(onOpenVoiceSetup: () -> Unit, onOpenVoiceSettings: () -> Uni
             )
         }
 
-        PermissionCard(
-            title = "Microphone",
-            description = if (micGranted) "SHRI listens only after you tap the button, and stops when you leave the app."
-            else "Allow the microphone so SHRI can hear you.",
-            granted = micGranted,
-            actionLabel = if (micGranted) "Manage in Android settings" else "Open voice setup",
-            onAction = { if (micGranted) openAppSettings(ctx) else onOpenVoiceSetup() },
-        )
-
-        OutlinedButton(onClick = onOpenVoiceSettings, modifier = Modifier.fillMaxWidth()) {
-            Text("Voice settings")
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = onOpenPermissions, modifier = Modifier.weight(1f)) { Text("Permissions") }
+            OutlinedButton(onClick = onOpenVoiceSettings, modifier = Modifier.weight(1f)) { Text("Voice settings") }
         }
 
-        SectionTitle("This session")
-        ShriCard {
-            if (controller.history.isEmpty()) {
+        SectionTitle("Tasks this session")
+        if (controller.history.isEmpty()) {
+            ShriCard {
                 Text(
-                    "Nothing yet. What you say is listed here until you close the app.",
+                    "No tasks yet. Each command and its real result is listed here until you close the app.",
                     style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
                 )
-            } else {
-                controller.history.forEach { CommandHistoryItem(it.text, it.outcome) }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                controller.history.forEach { r ->
+                    TaskCard(
+                        title = r.label,
+                        risk = r.risk.label,
+                        status = r.status.label,
+                        time = r.time,
+                        heard = r.text,
+                        result = r.result,
+                        isError = r.status == TaskStatus.Failed || r.status == TaskStatus.Cancelled,
+                    )
+                }
             }
         }
     }
