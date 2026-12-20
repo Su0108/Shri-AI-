@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Requested just in time from the Voice setup screen, never at launch. -->
+    <!-- Used only for the optional cloud AI (AI settings). Off by default. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Normal permission, granted at install: lets SHRI ask the clock app for timers and alarms. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />

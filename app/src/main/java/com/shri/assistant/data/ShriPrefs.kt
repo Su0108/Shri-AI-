@@ -31,5 +31,13 @@ object ShriPrefs {
     fun setActionsEnabled(ctx: Context, value: Boolean) =
         prefs(ctx).edit().putBoolean("actions_enabled", value).apply()
 
+    /** Cloud AI is opt-in: off until the owner turns it on and saves a key. */
+    fun aiEnabled(ctx: Context) = prefs(ctx).getBoolean("ai_enabled", false)
+    fun setAiEnabled(ctx: Context, value: Boolean) = prefs(ctx).edit().putBoolean("ai_enabled", value).apply()
+    fun aiModel(ctx: Context): String = prefs(ctx).getString("ai_model", "claude-haiku-5-5") ?: "claude-haiku-5-5"
+    fun setAiModel(ctx: Context, value: String) = prefs(ctx).edit().putString("ai_model", value).apply()
+    fun aiStyle(ctx: Context): String = prefs(ctx).getString("ai_style", "Friendly") ?: "Friendly"
+    fun setAiStyle(ctx: Context, value: String) = prefs(ctx).edit().putString("ai_style", value).apply()
+
     fun ttsSettings(ctx: Context) = TtsSettings(ttsSpeed(ctx), ttsPitch(ctx), ttsVoice(ctx))
 }

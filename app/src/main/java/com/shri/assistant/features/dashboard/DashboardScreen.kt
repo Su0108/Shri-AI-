@@ -52,6 +52,7 @@ import com.shri.assistant.speech.VoiceController
 fun DashboardScreen(
     onOpenVoiceSettings: () -> Unit,
     onOpenPermissions: () -> Unit,
+    onOpenAiSettings: () -> Unit,
 ) {
     val ctx = LocalContext.current
     val controller = remember { VoiceController(ctx.applicationContext) }
@@ -164,6 +165,11 @@ fun DashboardScreen(
                 modifier = Modifier.padding(top = 6.dp),
             )
             Text(
+                "If cloud AI is on (AI settings), what you say is sent as text to the AI only when SHRI can't place the command itself. It is off by default.",
+                style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            Text(
                 "SHRI doesn't check who is speaking yet, so only low-risk tasks exist. Messages, calls, payments and deleting are blocked.",
                 style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
                 modifier = Modifier.padding(top = 8.dp),
@@ -179,12 +185,20 @@ fun DashboardScreen(
             OutlinedButton(onClick = onOpenPermissions, modifier = Modifier.weight(1f)) { Text("Permissions") }
             OutlinedButton(onClick = onOpenVoiceSettings, modifier = Modifier.weight(1f)) { Text("Voice settings") }
         }
+        OutlinedButton(onClick = onOpenAiSettings, modifier = Modifier.fillMaxWidth()) { Text("AI settings") }
 
-        SectionTitle("Tasks this session")
+        SectionTitle("Task history")
+        if (controller.history.isNotEmpty()) {
+            Text(
+                "Saved only on this phone (last 50).",
+                style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
+            )
+            OutlinedButton(onClick = { controller.clearHistory() }) { Text("Clear history") }
+        }
         if (controller.history.isEmpty()) {
             ShriCard {
                 Text(
-                    "No tasks yet. Each command and its real result is listed here until you close the app.",
+                    "No tasks yet. Each command and its real result is listed here.",
                     style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
                 )
             }

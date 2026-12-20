@@ -84,3 +84,19 @@ next/previous Android gives no confirmation, so SHRI says it *asked* or *sent* t
 command. Messages, calls, payments and deleting are recognized and blocked; they need
 confirmation UI that does not exist yet. Owner-voice verification (Phase 3B) is not
 built, so any speaker can run these low-risk tasks.
+
+## Phase 5A: AI planner
+
+Flow: rule parser first (on the phone). Only when it returns "not understood" and cloud AI
+is on, the text (never audio) goes to the provider. The model returns one JSON intent from
+the allowlist; `AiPlanner.parse` validates every field. Failure, no internet or a bad answer
+falls back to basic understanding and says so.
+
+- `ai/LlmProvider.kt` provider interface + Anthropic implementation
+- `ai/AiPlanner.kt` prompt, JSON validation -> `TaskPlan`
+- `data/SecretStore.kt` API key encrypted with the Android Keystore
+- `data/TaskStore.kt` last 50 tasks, private storage on the phone, Clear history button
+- AI settings screen: on/off (default off), model, style, key, Test connection
+- `docs/supabase/schema.sql` tables + RLS for Phase 5B (sync), not applied yet
+
+Not done in 5A: Supabase sign-in and sync, a local on-device model.

@@ -21,6 +21,10 @@ sealed class Action(val executable: Boolean = true) {
     data class OpenSettings(val topic: String) : Action()
     data class Media(val command: MediaCommand) : Action()
     data class NeedInfo(val what: String) : Action(false)
+    /** A spoken answer with no phone action (only produced by the AI planner). */
+    data class Chat(val text: String) : Action(false)
+    /** The AI says the request is outside what SHRI can do. */
+    data class Declined(val reply: String) : Action(false)
     object Blocked : Action(false)
     object Unknown : Action(false)
 }

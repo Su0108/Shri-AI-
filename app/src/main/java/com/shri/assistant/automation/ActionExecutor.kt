@@ -22,6 +22,13 @@ class ActionExecutor(private val context: Context) {
         is Action.OpenSettings -> openSettings(a.topic, bn)
         is Action.Media -> media(a.command, bn)
         is Action.NeedInfo -> needInfo(a.what, bn)
+        is Action.Chat -> ExecutionResult(TaskStatus.Completed, a.text)
+        is Action.Declined -> ExecutionResult(
+            TaskStatus.Cancelled,
+            a.reply.ifBlank {
+                tr(bn, "I can't do that yet.", "এটা আমি এখনও করতে পারি না।")
+            },
+        )
         Action.Blocked -> ExecutionResult(
             TaskStatus.Cancelled,
             tr(

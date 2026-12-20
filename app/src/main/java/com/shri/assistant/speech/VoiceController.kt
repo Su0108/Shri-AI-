@@ -10,15 +10,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.shri.assistant.ai.AiPlanner
+import com.shri.assistant.ai.AnthropicProvider
+import com.shri.assistant.ai.describeAiError
+import com.shri.assistant.automation.Action
 import com.shri.assistant.automation.ActionExecutor
 import com.shri.assistant.automation.CommandParser
 import com.shri.assistant.automation.ExecutionResult
 import com.shri.assistant.automation.TaskRecord
 import com.shri.assistant.automation.TaskStatus
+import com.shri.assistant.data.SecretStore
 import com.shri.assistant.data.ShriPrefs
+import com.shri.assistant.data.TaskStore
 import com.shri.assistant.designsystem.AssistantState
 import com.shri.assistant.tts.TtsSpeaker
 import com.shri.assistant.tts.speechLocale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -48,12 +55,22 @@ class VoiceController(private val context: Context) {
         private set
     val history = mutableStateListOf<TaskRecord>()
 
+    private val recent = ArrayDeque<Pair<String, String>>()
     private var recognizer: SpeechRecognizer? = null
     private val speaker = TtsSpeaker(context)
     private val executor = ActionExecutor(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var language = "Banglish"
     private var cancelled = false
+
+    init {
+        history.addAll(TaskStore.load(context))
+    }
+
+    fun clearHistory() {
+        history.clear()
+        TaskStore.clear(context)
+    }
 
     private fun recognitionTag(language: String) = when (language) {
         "Bengali" -> "bn-BD"
@@ -134,7 +151,10 @@ class VoiceController(private val context: Context) {
         state = AssistantState.Failed
     }
 
-    private fun now(): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+    private fun now(): String = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date())
+
+    private fun aiReady(): Boolean =
+        ShriPrefs.aiEnabled(context) && SecretStore.load(context) != null
 
     private fun handleResult(text: String?) {
         if (text.isNullOrBlank()) {
@@ -147,12 +167,34 @@ class VoiceController(private val context: Context) {
         message = null
         reply = null
 
-        val plan = CommandParser.parse(text)
-        history.add(0, TaskRecord(plan.id, text, plan.label, plan.risk, TaskStatus.Running, "", now()))
-        state = AssistantState.Executing
-
         scope.launch {
             val bengali = language == "Bengali"
+
+            // 1. Clear commands are understood on the phone, with no cloud call.
+            var plan = CommandParser.parse(text)
+            var aiNote: String? = null
+
+            // 2. Only what the rules can't place goes to the optional cloud AI (as text, never audio).
+            if (plan.action == Action.Unknown && aiReady()) {
+                try {
+                    val key = SecretStore.load(context)
+                    if (key != null) {
+                        val planner = AiPlanner(AnthropicProvider(key, ShriPrefs.aiModel(context)))
+                        val aiPlan = planner.plan(text, language, ShriPrefs.aiStyle(context), recent.toList())
+                        if (aiPlan != null) plan = aiPlan
+                        else aiNote = "The AI's answer wasn't usable, so SHRI used basic understanding."
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    aiNote = "AI unavailable: ${describeAiError(e)} SHRI used basic understanding."
+                }
+            }
+
+            history.add(0, TaskRecord(plan.id, text, plan.label, plan.risk, TaskStatus.Running, "", now()))
+            TaskStore.save(context, history)
+            state = AssistantState.Executing
+
             val result: ExecutionResult =
                 if (plan.action.executable && !ShriPrefs.actionsEnabled(context)) {
                     ExecutionResult(
@@ -165,7 +207,12 @@ class VoiceController(private val context: Context) {
                 }
             val idx = history.indexOfFirst { it.id == plan.id }
             if (idx >= 0) history[idx] = history[idx].copy(status = result.status, result = result.message)
+            TaskStore.save(context, history)
             reply = result.message
+            message = aiNote
+
+            recent.addLast(text to result.message)
+            while (recent.size > 3) recent.removeFirst()
 
             val finalState =
                 if (result.status == TaskStatus.Completed) AssistantState.Completed else AssistantState.Failed

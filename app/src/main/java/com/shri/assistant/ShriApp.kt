@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.shri.assistant.data.ShriPrefs
+import com.shri.assistant.features.ai.AiSettingsScreen
 import com.shri.assistant.features.dashboard.DashboardScreen
 import com.shri.assistant.features.onboarding.OnboardingScreen
 import com.shri.assistant.features.splash.SplashScreen
@@ -19,6 +20,7 @@ object Routes {
     const val VOICE_SETUP = "voice_setup"
     const val VOICE_SETTINGS = "voice_settings"
     const val PERMISSIONS = "permissions"
+    const val AI_SETTINGS = "ai_settings"
     const val HOME = "home"
 }
 
@@ -49,10 +51,14 @@ fun ShriApp() {
             DashboardScreen(
                 onOpenVoiceSettings = { nav.navigate(Routes.VOICE_SETTINGS) },
                 onOpenPermissions = { nav.navigate(Routes.PERMISSIONS) },
+                onOpenAiSettings = { nav.navigate(Routes.AI_SETTINGS) },
             )
         }
         composable(Routes.VOICE_SETTINGS) {
             VoiceSettingsScreen(onBack = { nav.popBackStack() })
+        }
+        composable(Routes.AI_SETTINGS) {
+            AiSettingsScreen(onBack = { nav.popBackStack() })
         }
         composable(Routes.PERMISSIONS) {
             PermissionCenterScreen(onBack = { nav.popBackStack() })
