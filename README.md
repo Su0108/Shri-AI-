@@ -97,9 +97,8 @@ falls back to basic understanding and says so.
 - `data/SecretStore.kt` API key encrypted with the Android Keystore
 - `data/TaskStore.kt` last 50 tasks, private storage on the phone, Clear history button
 - AI settings screen: on/off (default off), model, style, key, Test connection
-- `docs/supabase/schema.sql` tables + RLS for Phase 5B (sync), not applied yet
 
-Not done in 5A: Supabase sign-in and sync, a local on-device model.
+Not done: a local on-device model. No server or cloud database is used, all data stays on the phone.
 
 ### Providers
 
