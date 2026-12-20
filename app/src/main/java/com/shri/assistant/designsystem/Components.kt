@@ -29,6 +29,7 @@ fun ShriCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = ShriColors.Surface.copy(alpha = 0.85f),
+        contentColor = ShriColors.TextPrimary,
         shape = RoundedCornerShape(20.dp),
         border = BorderStroke(1.dp, ShriColors.Border),
     ) {
@@ -98,3 +99,11 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 }
 
 val ScreenPadding = Arrangement.spacedBy(16.dp)
+
+@Composable
+fun CommandHistoryItem(text: String, outcome: String, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+        Text(outcome, style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary)
+    }
+}

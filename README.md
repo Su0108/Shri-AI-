@@ -2,9 +2,8 @@
 
 Voice-first Android assistant (Bengali / English / Banglish). Native Kotlin + Jetpack Compose.
 
-**Status: Phase 1 (UI skeleton). Not yet build-verified.** The code was written without
-access to the Android SDK, so it has not been compiled. Run the build below and fix
-anything it reports before moving to Phase 2.
+**Status: Phase 2 (listening, transcript, spoken reply).** Code is written without access to
+the Android SDK, so each phase is verified by the GitHub Actions build and on a real phone.
 
 ## Versions (pinned)
 
@@ -50,3 +49,11 @@ Create a keystore outside the repo, keep it and its passwords out of Git
 ## Security rules
 
 Never commit keystores, `.env`, or any Supabase service-role key.
+
+## Phase 2
+
+Tap to talk -> Android SpeechRecognizer (Bengali `bn-BD`, English `en-US`, Banglish uses
+`en-IN`) -> transcript -> SHRI repeats it with Android TextToSpeech. No command
+understanding and no owner-voice check yet. The microphone opens only after a tap and is
+cancelled when the app leaves the screen. Bengali speech needs the Google speech service
+and a Bengali text-to-speech voice installed on the phone.

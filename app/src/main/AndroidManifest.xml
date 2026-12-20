@@ -4,6 +4,12 @@
     <!-- Requested just in time from the Voice setup screen, never at launch. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
+    <!-- Android 11+: lets SHRI find the phone's speech recognizer and text-to-speech engine. -->
+    <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+    </queries>
+
     <application
         android:allowBackup="false"
         android:label="@string/app_name"

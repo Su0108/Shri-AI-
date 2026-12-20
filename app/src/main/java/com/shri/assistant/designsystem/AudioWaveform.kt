@@ -20,14 +20,15 @@ import kotlin.math.abs
 import kotlin.math.sin
 
 /**
- * Waveform bars. In Phase 1 this is decorative (no live audio yet);
- * Phase 2 will feed it real input levels.
+ * Waveform bars. [level] (0..1) scales the height, so while listening it follows
+ * the microphone loudness reported by the speech recognizer.
  */
 @Composable
 fun AudioWaveform(
     modifier: Modifier = Modifier,
     bars: Int = 24,
     animated: Boolean = false,
+    level: Float = 1f,
 ) {
     val phase = if (animated) {
         rememberInfiniteTransition(label = "wave").animateFloat(
@@ -39,15 +40,15 @@ fun AudioWaveform(
     } else 0f
 
     Canvas(modifier.height(48.dp)) {
-        drawBars(bars, animated, phase)
+        drawBars(bars, animated, phase, level.coerceIn(0.1f, 1f))
     }
 }
 
-private fun DrawScope.drawBars(bars: Int, animated: Boolean, phase: Float) {
+private fun DrawScope.drawBars(bars: Int, animated: Boolean, phase: Float, level: Float) {
     val slot = size.width / bars
     val barWidth = slot * 0.5f
     for (i in 0 until bars) {
-        val amp = if (animated) 0.25f + 0.75f * abs(sin(phase + i * 0.55f))
+        val amp = if (animated) (0.2f + 0.8f * abs(sin(phase + i * 0.55f))) * level
         else 0.2f + 0.1f * ((i % 5) / 4f)
         val h = size.height * amp
         drawRoundRect(
