@@ -23,8 +23,7 @@ import com.shri.assistant.data.SecretStore
 import com.shri.assistant.data.ShriPrefs
 import com.shri.assistant.data.TaskStore
 import com.shri.assistant.designsystem.AssistantState
-import com.shri.assistant.tts.TtsSpeaker
-import com.shri.assistant.tts.speechLocale
+import com.shri.assistant.tts.VoiceOut
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -57,7 +56,7 @@ class VoiceController(private val context: Context) {
 
     private val recent = ArrayDeque<Pair<String, String>>()
     private var recognizer: SpeechRecognizer? = null
-    private val speaker = TtsSpeaker(context)
+    private val speaker = VoiceOut(context)
     private val executor = ActionExecutor(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var language = "Banglish"
@@ -220,7 +219,7 @@ class VoiceController(private val context: Context) {
                 if (result.status == TaskStatus.Completed) AssistantState.Completed else AssistantState.Failed
             speaker.speak(
                 text = result.message,
-                locale = speechLocale(language),
+                language = language,
                 settings = ShriPrefs.ttsSettings(context),
                 onStart = { state = AssistantState.Speaking },
                 onDone = { state = finalState },
@@ -228,6 +227,7 @@ class VoiceController(private val context: Context) {
                     message = it
                     state = finalState
                 },
+                onNote = { message = it },
             )
         }
     }

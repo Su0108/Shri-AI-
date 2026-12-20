@@ -97,11 +97,21 @@ falls back to basic understanding and says so.
 - `data/SecretStore.kt` API key encrypted with the Android Keystore
 - `data/TaskStore.kt` last 50 tasks, private storage on the phone, Clear history button
 - AI settings screen: on/off (default off), model, style, key, Test connection
+- `docs/supabase/schema.sql` tables + RLS for Phase 5B (sync), not applied yet
 
-Not done: a local on-device model. No server or cloud database is used, all data stays on the phone.
+Not done in 5A: Supabase sign-in and sync, a local on-device model.
 
 ### Providers
 
 AI settings lets you choose Gemini (default) or Anthropic. Keys are stored per provider,
 encrypted with the Android Keystore. Gemini calls use `generateContent` with the key in the
 `x-goog-api-key` header. On Gemini's free tier Google may use prompts to improve its products.
+
+## Human-like voice (Gemini TTS)
+
+Voice settings -> "Use natural voice". SHRI's reply text goes to Gemini TTS
+(`gemini-3.8-flash-lite-tts`, Bangla is in its language list), the returned audio (WAV or raw
+PCM) is played with `AudioTrack`. Needs the Gemini key from AI settings. If anything fails SHRI
+falls back to the phone's TextToSpeech and says so. The request schema is built from Google's
+current docs but not tested from here: use Test voice on the phone. A voice clone of the owner
+is a later, consent-only feature and is not built.

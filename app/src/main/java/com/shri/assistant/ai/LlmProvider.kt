@@ -120,6 +120,7 @@ object AiProviders {
 
 /** A short, key-free explanation suitable for showing to the owner. */
 fun describeAiError(e: Exception): String = when {
+    e is LlmException && e.code == 0 -> "the service returned ${e.message}."
     e is LlmException && (e.code == 401 || e.code == 403) -> "the AI key was rejected. Check it in AI settings."
     e is LlmException && e.code == 429 -> "the AI service is rate limited. Try again shortly."
     e is LlmException && (e.code == 400 || e.code == 404) ->

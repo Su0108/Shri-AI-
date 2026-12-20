@@ -44,5 +44,14 @@ object ShriPrefs {
     fun aiStyle(ctx: Context): String = prefs(ctx).getString("ai_style", "Friendly") ?: "Friendly"
     fun setAiStyle(ctx: Context, value: String) = prefs(ctx).edit().putString("ai_style", value).apply()
 
+    /** Optional human-like voice from Gemini TTS. Opt-in: the reply text is sent to Google. */
+    fun naturalVoiceEnabled(ctx: Context) = prefs(ctx).getBoolean("natural_voice", false)
+    fun setNaturalVoice(ctx: Context, value: Boolean) = prefs(ctx).edit().putBoolean("natural_voice", value).apply()
+    fun naturalVoiceName(ctx: Context): String = prefs(ctx).getString("natural_voice_name", "Sulafat") ?: "Sulafat"
+    fun setNaturalVoiceName(ctx: Context, value: String) = prefs(ctx).edit().putString("natural_voice_name", value).apply()
+    fun naturalVoiceModel(ctx: Context): String =
+        prefs(ctx).getString("natural_voice_model", "gemini-3.8-flash-lite-tts") ?: "gemini-3.8-flash-lite-tts"
+    fun setNaturalVoiceModel(ctx: Context, value: String) = prefs(ctx).edit().putString("natural_voice_model", value).apply()
+
     fun ttsSettings(ctx: Context) = TtsSettings(ttsSpeed(ctx), ttsPitch(ctx), ttsVoice(ctx))
 }
