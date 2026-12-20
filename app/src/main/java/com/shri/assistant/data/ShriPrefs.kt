@@ -2,8 +2,9 @@ package com.shri.assistant.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.shri.assistant.tts.TtsSettings
 
-/** Small non-sensitive local preferences. No voice data is stored in Phase 1. */
+/** Small non-sensitive local preferences. No voice data is stored yet. */
 object ShriPrefs {
     private fun prefs(ctx: Context): SharedPreferences =
         ctx.getSharedPreferences("shri_prefs", Context.MODE_PRIVATE)
@@ -17,4 +18,13 @@ object ShriPrefs {
     fun enrollmentConsent(ctx: Context) = prefs(ctx).getBoolean("enrollment_consent", false)
     fun setEnrollmentConsent(ctx: Context, value: Boolean) =
         prefs(ctx).edit().putBoolean("enrollment_consent", value).apply()
+
+    fun ttsSpeed(ctx: Context) = prefs(ctx).getFloat("tts_speed", 1.0f)
+    fun ttsPitch(ctx: Context) = prefs(ctx).getFloat("tts_pitch", 1.0f)
+    fun ttsVoice(ctx: Context): String? = prefs(ctx).getString("tts_voice", null)
+    fun setTtsSpeed(ctx: Context, value: Float) = prefs(ctx).edit().putFloat("tts_speed", value).apply()
+    fun setTtsPitch(ctx: Context, value: Float) = prefs(ctx).edit().putFloat("tts_pitch", value).apply()
+    fun setTtsVoice(ctx: Context, name: String?) = prefs(ctx).edit().putString("tts_voice", name).apply()
+
+    fun ttsSettings(ctx: Context) = TtsSettings(ttsSpeed(ctx), ttsPitch(ctx), ttsVoice(ctx))
 }

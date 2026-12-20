@@ -10,9 +10,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.shri.assistant.data.ShriPrefs
 import com.shri.assistant.designsystem.AssistantState
 import com.shri.assistant.tts.TtsSpeaker
-import java.util.Locale
+import com.shri.assistant.tts.speechLocale
 
 data class HistoryEntry(val text: String, val outcome: String)
 
@@ -44,12 +45,6 @@ class VoiceController(private val context: Context) {
         "Bengali" -> "bn-BD"
         "English" -> "en-US"
         else -> "en-IN" // Banglish: the closest recognizer for Bengali-accented English
-    }
-
-    private fun speechLocale(language: String): Locale = when (language) {
-        "Bengali" -> Locale.forLanguageTag("bn-BD")
-        "English" -> Locale.US
-        else -> Locale.forLanguageTag("en-IN")
     }
 
     fun startListening(language: String) {
@@ -137,6 +132,7 @@ class VoiceController(private val context: Context) {
         speaker.speak(
             text = replyText,
             locale = speechLocale(language),
+            settings = ShriPrefs.ttsSettings(context),
             onStart = { state = AssistantState.Speaking },
             onDone = { state = AssistantState.Completed },
             onUnavailable = {

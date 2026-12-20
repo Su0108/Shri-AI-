@@ -50,7 +50,7 @@ import com.shri.assistant.features.voice.openAppSettings
 import com.shri.assistant.speech.VoiceController
 
 @Composable
-fun DashboardScreen(onOpenVoiceSetup: () -> Unit) {
+fun DashboardScreen(onOpenVoiceSetup: () -> Unit, onOpenVoiceSettings: () -> Unit) {
     val ctx = LocalContext.current
     val controller = remember { VoiceController(ctx.applicationContext) }
     val language = remember { ShriPrefs.language(ctx) }
@@ -165,6 +165,10 @@ fun DashboardScreen(onOpenVoiceSetup: () -> Unit) {
             actionLabel = if (micGranted) "Manage in Android settings" else "Open voice setup",
             onAction = { if (micGranted) openAppSettings(ctx) else onOpenVoiceSetup() },
         )
+
+        OutlinedButton(onClick = onOpenVoiceSettings, modifier = Modifier.fillMaxWidth()) {
+            Text("Voice settings")
+        }
 
         SectionTitle("This session")
         ShriCard {

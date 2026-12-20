@@ -57,3 +57,10 @@ Tap to talk -> Android SpeechRecognizer (Bengali `bn-BD`, English `en-US`, Bangl
 understanding and no owner-voice check yet. The microphone opens only after a tap and is
 cancelled when the app leaves the screen. Bengali speech needs the Google speech service
 and a Bengali text-to-speech voice installed on the phone.
+
+## Phase 3A: SHRI's voice settings
+
+Voice settings screen (Dashboard -> Voice settings): language, speaking speed, pitch,
+choice among the voices installed on the phone, a Test voice button and reset. Android
+does not label voices as male/female, so the choice is by listening.
+Owner voice enrollment and recognition (3B) are not built yet.

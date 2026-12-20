@@ -7,8 +7,20 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
 
+data class TtsSettings(
+    val speed: Float = 1.0f,
+    val pitch: Float = 1.0f,
+    val voiceName: String? = null,
+)
+
+fun speechLocale(language: String): Locale = when (language) {
+    "Bengali" -> Locale.forLanguageTag("bn-BD")
+    "English" -> Locale.US
+    else -> Locale.forLanguageTag("en-IN")
+}
+
 /** Thin wrapper over Android TextToSpeech. Callbacks always run on the main thread. */
-class TtsSpeaker(context: Context) {
+class TtsSpeaker(context: Context, private val onReady: (() -> Unit)? = null) {
     private val main = Handler(Looper.getMainLooper())
     private var ready = false
     private var engine: TextToSpeech? = null
@@ -16,12 +28,26 @@ class TtsSpeaker(context: Context) {
     init {
         engine = TextToSpeech(context.applicationContext) { status ->
             ready = status == TextToSpeech.SUCCESS
+            if (ready) main.post { onReady?.invoke() }
+        }
+    }
+
+    /** Names of installed voices for the locale's language. Empty until the engine is ready. */
+    fun voiceNames(locale: Locale): List<String> {
+        val tts = engine
+        if (tts == null || !ready) return emptyList()
+        return try {
+            tts.voices?.filter { it.locale.language == locale.language }?.map { it.name }?.sorted()
+                ?: emptyList()
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 
     fun speak(
         text: String,
         locale: Locale,
+        settings: TtsSettings,
         onStart: () -> Unit,
         onDone: () -> Unit,
         onUnavailable: (String) -> Unit,
@@ -39,6 +65,12 @@ class TtsSpeaker(context: Context) {
             )
             return
         }
+        settings.voiceName?.let { name ->
+            tts.voices?.firstOrNull { it.name == name && it.locale.language == locale.language }
+                ?.let { tts.voice = it }
+        }
+        tts.setSpeechRate(settings.speed)
+        tts.setPitch(settings.pitch)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 main.post { onStart() }
