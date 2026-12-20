@@ -11,7 +11,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.shri.assistant.ai.AiPlanner
-import com.shri.assistant.ai.AnthropicProvider
+import com.shri.assistant.ai.AiProviders
 import com.shri.assistant.ai.describeAiError
 import com.shri.assistant.automation.Action
 import com.shri.assistant.automation.ActionExecutor
@@ -154,7 +154,7 @@ class VoiceController(private val context: Context) {
     private fun now(): String = SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date())
 
     private fun aiReady(): Boolean =
-        ShriPrefs.aiEnabled(context) && SecretStore.load(context) != null
+        ShriPrefs.aiEnabled(context) && SecretStore.load(context, ShriPrefs.aiProvider(context)) != null
 
     private fun handleResult(text: String?) {
         if (text.isNullOrBlank()) {
@@ -177,9 +177,11 @@ class VoiceController(private val context: Context) {
             // 2. Only what the rules can't place goes to the optional cloud AI (as text, never audio).
             if (plan.action == Action.Unknown && aiReady()) {
                 try {
-                    val key = SecretStore.load(context)
+                    val provider = ShriPrefs.aiProvider(context)
+                    val key = SecretStore.load(context, provider)
                     if (key != null) {
-                        val planner = AiPlanner(AnthropicProvider(key, ShriPrefs.aiModel(context)))
+                        val model = ShriPrefs.aiModel(context, provider)
+                        val planner = AiPlanner(AiProviders.build(provider, key, model))
                         val aiPlan = planner.plan(text, language, ShriPrefs.aiStyle(context), recent.toList())
                         if (aiPlan != null) plan = aiPlan
                         else aiNote = "The AI's answer wasn't usable, so SHRI used basic understanding."

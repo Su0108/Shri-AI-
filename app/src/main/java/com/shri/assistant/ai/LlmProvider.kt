@@ -58,12 +58,72 @@ class AnthropicProvider(private val apiKey: String, private val model: String) :
     }
 }
 
+/** Google Gemini API (generateContent). The key travels in a header, never in the URL. */
+class GeminiProvider(private val apiKey: String, private val model: String) : LlmProvider {
+    override suspend fun complete(system: String, user: String): String = withContext(Dispatchers.IO) {
+        if (!Regex("[A-Za-z0-9._-]{3,80}").matches(model)) throw LlmException(400, "invalid model name")
+        val body = JSONObject()
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
+            .put(
+                "contents",
+                JSONArray().put(
+                    JSONObject().put("role", "user")
+                        .put("parts", JSONArray().put(JSONObject().put("text", user))),
+                ),
+            )
+        val conn = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
+            .openConnection() as HttpURLConnection
+        try {
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 10_000
+            conn.readTimeout = 30_000
+            conn.doOutput = true
+            conn.setRequestProperty("content-type", "application/json")
+            conn.setRequestProperty("x-goog-api-key", apiKey)
+            conn.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
+            if (code !in 200..299) {
+                val detail = try {
+                    JSONObject(text).getJSONObject("error").optString("message")
+                } catch (e: Exception) {
+                    ""
+                }
+                throw LlmException(code, detail.take(160))
+            }
+            val candidates = JSONObject(text).optJSONArray("candidates")
+            val parts = candidates?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+            val sb = StringBuilder()
+            if (parts != null) {
+                for (i in 0 until parts.length()) sb.append(parts.getJSONObject(i).optString("text"))
+            }
+            sb.toString()
+        } finally {
+            conn.disconnect()
+        }
+    }
+}
+
+object AiProviders {
+    const val GEMINI = "Gemini"
+    const val ANTHROPIC = "Anthropic"
+    val ALL = listOf(GEMINI, ANTHROPIC)
+
+    fun defaultModel(provider: String) =
+        if (provider == GEMINI) "gemini-3.1-flash-lite" else "claude-haiku-5-5"
+
+    fun build(provider: String, key: String, model: String): LlmProvider =
+        if (provider == GEMINI) GeminiProvider(key, model) else AnthropicProvider(key, model)
+}
+
 /** A short, key-free explanation suitable for showing to the owner. */
 fun describeAiError(e: Exception): String = when {
     e is LlmException && (e.code == 401 || e.code == 403) -> "the AI key was rejected. Check it in AI settings."
     e is LlmException && e.code == 429 -> "the AI service is rate limited. Try again shortly."
     e is LlmException && (e.code == 400 || e.code == 404) ->
-        "the AI service didn't accept the request (${e.message}). Check the model name in AI settings."
+        "the AI service didn't accept the request (${e.message}). Check the API key and model name in AI settings."
     e is LlmException -> "the AI service had a problem (code ${e.code})."
     e is IOException -> "no internet connection to the AI service."
     else -> "something went wrong talking to the AI service."

@@ -100,3 +100,9 @@ falls back to basic understanding and says so.
 - `docs/supabase/schema.sql` tables + RLS for Phase 5B (sync), not applied yet
 
 Not done in 5A: Supabase sign-in and sync, a local on-device model.
+
+### Providers
+
+AI settings lets you choose Gemini (default) or Anthropic. Keys are stored per provider,
+encrypted with the Android Keystore. Gemini calls use `generateContent` with the key in the
+`x-goog-api-key` header. On Gemini's free tier Google may use prompts to improve its products.

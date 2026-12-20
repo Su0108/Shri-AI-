@@ -2,6 +2,7 @@ package com.shri.assistant.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.shri.assistant.ai.AiProviders
 import com.shri.assistant.tts.TtsSettings
 
 /** Small non-sensitive local preferences. No voice data is stored yet. */
@@ -34,8 +35,12 @@ object ShriPrefs {
     /** Cloud AI is opt-in: off until the owner turns it on and saves a key. */
     fun aiEnabled(ctx: Context) = prefs(ctx).getBoolean("ai_enabled", false)
     fun setAiEnabled(ctx: Context, value: Boolean) = prefs(ctx).edit().putBoolean("ai_enabled", value).apply()
-    fun aiModel(ctx: Context): String = prefs(ctx).getString("ai_model", "claude-haiku-5-5") ?: "claude-haiku-5-5"
-    fun setAiModel(ctx: Context, value: String) = prefs(ctx).edit().putString("ai_model", value).apply()
+    fun aiProvider(ctx: Context): String = prefs(ctx).getString("ai_provider", AiProviders.GEMINI) ?: AiProviders.GEMINI
+    fun setAiProvider(ctx: Context, value: String) = prefs(ctx).edit().putString("ai_provider", value).apply()
+    fun aiModel(ctx: Context, provider: String): String =
+        prefs(ctx).getString("ai_model_$provider", null) ?: AiProviders.defaultModel(provider)
+    fun setAiModel(ctx: Context, provider: String, value: String) =
+        prefs(ctx).edit().putString("ai_model_$provider", value).apply()
     fun aiStyle(ctx: Context): String = prefs(ctx).getString("ai_style", "Friendly") ?: "Friendly"
     fun setAiStyle(ctx: Context, value: String) = prefs(ctx).edit().putString("ai_style", value).apply()
 

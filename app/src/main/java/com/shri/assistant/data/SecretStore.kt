@@ -17,7 +17,9 @@ import javax.crypto.spec.GCMParameterSpec
 object SecretStore {
     private const val ALIAS = "shri_ai_key"
     private const val PREF = "shri_secrets"
-    private const val ENTRY = "ai_api_key"
+
+    private fun entry(provider: String) =
+        if (provider == "Anthropic") "ai_api_key" else "ai_api_key_${provider.lowercase()}"
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -33,16 +35,16 @@ object SecretStore {
         return gen.generateKey()
     }
 
-    fun save(ctx: Context, value: String) {
+    fun save(ctx: Context, value: String, provider: String) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         val data = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
-            .putString(ENTRY, Base64.encodeToString(data, Base64.NO_WRAP)).apply()
+            .putString(entry(provider), Base64.encodeToString(data, Base64.NO_WRAP)).apply()
     }
 
-    fun load(ctx: Context): String? {
-        val raw = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(ENTRY, null) ?: return null
+    fun load(ctx: Context, provider: String): String? {
+        val raw = ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).getString(entry(provider), null) ?: return null
         return try {
             val bytes = Base64.decode(raw, Base64.NO_WRAP)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -53,7 +55,7 @@ object SecretStore {
         }
     }
 
-    fun clear(ctx: Context) {
-        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().remove(ENTRY).apply()
+    fun clear(ctx: Context, provider: String) {
+        ctx.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit().remove(entry(provider)).apply()
     }
 }

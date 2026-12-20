@@ -31,7 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.shri.assistant.ai.AnthropicProvider
+import com.shri.assistant.ai.AiProviders
 import com.shri.assistant.ai.describeAiError
 import com.shri.assistant.data.SecretStore
 import com.shri.assistant.data.ShriPrefs
@@ -46,10 +46,11 @@ fun AiSettingsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var enabled by remember { mutableStateOf(ShriPrefs.aiEnabled(ctx)) }
-    var model by remember { mutableStateOf(ShriPrefs.aiModel(ctx)) }
+    var provider by remember { mutableStateOf(ShriPrefs.aiProvider(ctx)) }
+    var model by remember(provider) { mutableStateOf(ShriPrefs.aiModel(ctx, provider)) }
     var style by remember { mutableStateOf(ShriPrefs.aiStyle(ctx)) }
-    var keyInput by remember { mutableStateOf("") }
-    var keySaved by remember { mutableStateOf(SecretStore.load(ctx) != null) }
+    var keyInput by remember(provider) { mutableStateOf("") }
+    var keySaved by remember(provider) { mutableStateOf(SecretStore.load(ctx, provider) != null) }
     var status by remember { mutableStateOf<String?>(null) }
     var testing by remember { mutableStateOf(false) }
 
@@ -83,22 +84,42 @@ fun AiSettingsScreen(onBack: () -> Unit) {
         }
 
         SectionTitle("Provider")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AiProviders.ALL.forEach { option ->
+                FilterChip(
+                    selected = provider == option,
+                    onClick = {
+                        provider = option
+                        ShriPrefs.setAiProvider(ctx, option)
+                        status = null
+                    },
+                    label = { Text(option) },
+                )
+            }
+        }
         ShriCard {
-            Text("Anthropic (cloud)", style = MaterialTheme.typography.titleMedium)
             Text(
-                "A model that runs on the phone is not available yet. Other providers can be added later without changing the rest of SHRI.",
+                if (provider == AiProviders.GEMINI) {
+                    "Get a key from Google AI Studio. A free tier exists with limits per model. On the free tier Google may use what you send to improve its products, so don't speak private details to the AI. The paid tier doesn't use it that way."
+                } else {
+                    "Get a key from the Anthropic console. It is paid, so set a spending limit."
+                },
                 style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
-                modifier = Modifier.padding(top = 4.dp),
             )
             OutlinedTextField(
                 value = model,
                 onValueChange = {
                     model = it
-                    ShriPrefs.setAiModel(ctx, it.trim())
+                    ShriPrefs.setAiModel(ctx, provider, it.trim())
                 },
                 label = { Text("Model") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+            )
+            Text(
+                "Model names change over time. If the test fails with a model error, copy a current name from the provider's website. A model that runs on the phone is not available yet.",
+                style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
 
@@ -116,7 +137,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
             }
         }
 
-        SectionTitle("API key")
+        SectionTitle("$provider API key")
         ShriCard {
             Text(
                 if (keySaved) "A key is saved, encrypted on this phone." else "No key saved yet.",
@@ -137,7 +158,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
                         if (k.length < 20) {
                             status = "That doesn't look like a full API key."
                         } else {
-                            SecretStore.save(ctx, k)
+                            SecretStore.save(ctx, k, provider)
                             keyInput = ""
                             keySaved = true
                             status = "Key saved."
@@ -147,7 +168,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
                 ) { Text("Save key") }
                 OutlinedButton(
                     onClick = {
-                        SecretStore.clear(ctx)
+                        SecretStore.clear(ctx, provider)
                         keySaved = false
                         status = "Key removed."
                     },
@@ -155,7 +176,7 @@ fun AiSettingsScreen(onBack: () -> Unit) {
                 ) { Text("Remove key") }
             }
             Text(
-                "Use a key with a spending limit and don't share it. SHRI never shows it again and never writes it to logs.",
+                "Don't share the key. SHRI never shows it again and never writes it to logs.",
                 style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
                 modifier = Modifier.padding(top = 12.dp),
             )
@@ -163,15 +184,18 @@ fun AiSettingsScreen(onBack: () -> Unit) {
 
         Button(
             onClick = {
-                val key = SecretStore.load(ctx)
+                val key = SecretStore.load(ctx, provider)
                 if (key == null) {
                     status = "Save an API key first."
                 } else {
                     testing = true
                     status = "Testing..."
+                    val chosen = provider
+                    val chosenModel = model.trim()
                     scope.launch {
                         status = try {
-                            val r = AnthropicProvider(key, model.trim()).complete("Reply with the single word OK.", "ping")
+                            val r = AiProviders.build(chosen, key, chosenModel)
+                                .complete("Reply with the single word OK.", "ping")
                             "Connected. The AI answered: ${r.trim().take(40)}"
                         } catch (e: CancellationException) {
                             throw e
