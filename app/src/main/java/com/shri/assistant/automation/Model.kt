@@ -20,6 +20,8 @@ sealed class Action(val executable: Boolean = true) {
     data class SetAlarm(val hour: Int, val minute: Int) : Action()
     data class OpenSettings(val topic: String) : Action()
     data class Media(val command: MediaCommand) : Action()
+    /** Do a task on screen through the accessibility service (step by step, with safety gates). */
+    data class ControlPhone(val goal: String) : Action()
     data class NeedInfo(val what: String) : Action(false)
     /** A spoken answer with no phone action (only produced by the AI planner). */
     data class Chat(val text: String) : Action(false)
@@ -36,6 +38,8 @@ data class TaskPlan(
     val risk: Risk,
     val requiresConfirmation: Boolean,
     val requiredPermissions: List<String>,
+    /** A short friendly lead-in from the AI (never a claim of completion). */
+    val lead: String = "",
 )
 
 data class ExecutionResult(val status: TaskStatus, val message: String)

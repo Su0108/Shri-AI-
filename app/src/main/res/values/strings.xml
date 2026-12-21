@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">SHRI</string>
+    <string name="accessibility_description">SHRI uses this to see the screen and to tap, type and scroll for you when you ask it to. It never works inside banking or payment apps, never types passwords or PINs, and asks you first before risky taps like send, pay or delete. You can turn it off any time.</string>
 </resources>

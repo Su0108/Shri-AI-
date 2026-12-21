@@ -53,5 +53,9 @@ object ShriPrefs {
         prefs(ctx).getString("natural_voice_model", "gemini-3.8-flash-lite-tts") ?: "gemini-3.8-flash-lite-tts"
     fun setNaturalVoiceModel(ctx: Context, value: String) = prefs(ctx).edit().putString("natural_voice_model", value).apply()
 
+    /** Master switch for screen control through the accessibility service. Off by default. */
+    fun phoneControlEnabled(ctx: Context) = prefs(ctx).getBoolean("phone_control", false)
+    fun setPhoneControl(ctx: Context, value: Boolean) = prefs(ctx).edit().putBoolean("phone_control", value).apply()
+
     fun ttsSettings(ctx: Context) = TtsSettings(ttsSpeed(ctx), ttsPitch(ctx), ttsVoice(ctx))
 }

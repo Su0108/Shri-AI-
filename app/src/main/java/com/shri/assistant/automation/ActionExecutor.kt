@@ -6,6 +6,7 @@ import android.media.AudioManager
 import android.provider.AlarmClock
 import android.provider.Settings
 import android.view.KeyEvent
+import com.shri.assistant.control.PhoneAgent
 import kotlinx.coroutines.delay
 
 /**
@@ -22,6 +23,7 @@ class ActionExecutor(private val context: Context) {
         is Action.OpenSettings -> openSettings(a.topic, bn)
         is Action.Media -> media(a.command, bn)
         is Action.NeedInfo -> needInfo(a.what, bn)
+        is Action.ControlPhone -> PhoneAgent(context).run(a.goal, bn)
         is Action.Chat -> ExecutionResult(TaskStatus.Completed, a.text)
         is Action.Declined -> ExecutionResult(
             TaskStatus.Cancelled,
@@ -67,7 +69,7 @@ class ActionExecutor(private val context: Context) {
         },
     )
 
-    private fun openApp(name: String, bn: Boolean): ExecutionResult {
+    fun openApp(name: String, bn: Boolean): ExecutionResult {
         val pm = context.packageManager
         val query = AppAliases.resolve(name).lowercase()
         val apps = pm.queryIntentActivities(

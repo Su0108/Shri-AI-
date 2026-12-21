@@ -115,3 +115,17 @@ PCM) is played with `AudioTrack`. Needs the Gemini key from AI settings. If anyt
 falls back to the phone's TextToSpeech and says so. The request schema is built from Google's
 current docs but not tested from here: use Test voice on the phone. A voice clone of the owner
 is a later, consent-only feature and is not built.
+
+## Friend mode, internet answers, phone control
+
+- `ai/AiPlanner.kt`: SHRI is prompted as a warm female friend; for anything not a clear command
+  the AI answers (Gemini with Google Search grounding when the model accepts the tool).
+  Phone actions get a short friendly lead-in, but the real result still comes from the executor.
+- `control/PhoneControlService.kt`: optional AccessibilityService, off until the owner enables it
+  (Permission center). `control/PhoneAgent.kt`: step-by-step screen agent (max 15 steps).
+- Enforced in code: phone unlocked; owner switch on; never banking/payment/permission/installer
+  apps or security settings; never password fields; stops on PIN/OTP/card screens; Allow/No prompt
+  before risky taps; Stop button always visible; screen text treated as data.
+- Not built yet: "Hey SHRI" wake word and always-on background service (next step).
+- Open limitation: no speaker verification yet (Phase 3B), so anyone who can speak to the phone
+  can start tasks; risky steps still need a tap on Allow.

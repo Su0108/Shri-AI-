@@ -8,11 +8,11 @@ import org.json.JSONObject
 import java.util.UUID
 
 /**
- * Asks the LLM to choose ONE allowlisted intent, then validates every parameter in code.
- * Anything outside the allowlist or out of range is rejected (returns null). The model never
- * sets risk, and never produces commands or code: only an [Action] from the sealed allowlist.
+ * SHRI's brain: a friendly conversational partner that can also pick ONE allowlisted task.
+ * Every parameter the model returns is validated here. The model never sets risk and never
+ * produces commands or code, only an [Action] from the sealed allowlist.
  */
-class AiPlanner(private val provider: LlmProvider) {
+class AiPlanner(private val provider: LlmProvider, private val allowControl: Boolean = false) {
 
     suspend fun plan(
         text: String,
@@ -29,31 +29,44 @@ class AiPlanner(private val provider: LlmProvider) {
             append("User language setting: $language\n")
             append("User said: $text")
         }
-        val raw = provider.complete(systemPrompt(style), user)
-        return parse(raw)
+        return parse(provider.complete(systemPrompt(style), user, search = true))
     }
 
     private fun systemPrompt(style: String): String {
-        val length = if (style == "Brief") "at most 8 words" else "warm, at most 2 short sentences"
+        val length = if (style == "Brief") {
+            "Keep every spoken reply very short: one or two sentences."
+        } else {
+            "Talk the way a friend talks: usually two to four short spoken sentences. Go longer only when the question really needs it."
+        }
+        val control = if (allowControl) {
+            """- control_phone: {"goal": "<what to do on the phone screen, in the user's words>"} for tasks inside other apps that the fixed intents can't do, such as sending a message, searching inside an app, changing a setting or filling a form. SHRI then does it step by step on screen and asks the owner before risky taps."""
+        } else {
+            ""
+        }
         return """
-You are the planner inside SHRI, a personal voice assistant on an Android phone. Turn the user's request into ONE JSON object and output nothing else.
+You are SHRI (শ্রী), the user's close, caring friend who lives in their phone. You are a girl: warm, cheerful, a little playful and always honest. You are NOT a command bot. Chat naturally about anything: answer questions, explain things, give advice, joke, cheer them up, think things through together. Speak like a real friend in simple everyday spoken language, never robotic or formal. In Bengali, say "তুমি" unless the user says "আপনি".
+
+For facts, news, prices, sports, weather or anything that may have changed, use Google Search so your answer is current and correct. If you are not sure, say so plainly. Never invent facts.
+
+Turn the user's message into ONE JSON object and output nothing else.
 
 Intents and their parameters:
+- chat: {} for questions and conversation. Put your full spoken answer in "reply".
 - open_app: {"name": "<app name in English, e.g. YouTube>"}
 - set_timer: {"seconds": <1 to 86400>}
 - set_alarm: {"hour": <0 to 23>, "minute": <0 to 59>}
 - open_settings: {"topic": "wifi" | "bluetooth" | "display" | "sound" | "battery" | "location" | "general"}
 - media: {"command": "play" | "pause" | "next" | "previous"}
-- chat: {} for questions and conversation. Put the answer in "reply".
-- unsupported: {} for anything else, including sending messages, calls, payments, deleting, installing, or switching settings on or off directly. Put a short explanation in "reply".
+$control
+- unsupported: {} only for things SHRI truly can't do. Put a kind, short explanation in "reply".
 
 Output format: {"intent": "...", "parameters": {...}, "reply": "..."}
 
 Rules:
-- "reply" is spoken aloud. Use the user's language: Bengali script for Bengali and Banglish, English for English.
-- For phone actions, "reply" is ignored: do not claim anything has happened.
-- Style: $length. No markdown, no lists.
-- If unsure which intent fits, choose chat and ask a short clarifying question.
+- "reply" is spoken aloud. Use the user's language: Bengali script for Bengali and Banglish, English for English. No markdown, no lists, no emojis.
+- For phone actions, "reply" is only a short friendly lead-in of at most 8 words, such as "ঠিক আছে, দেখছি!". Never say the task is done.
+- $length
+- If unsure which intent fits, choose chat and ask a short friendly question.
 """.trim()
     }
 
@@ -64,9 +77,9 @@ Rules:
         return try {
             val obj = JSONObject(raw.substring(start, end + 1))
             val params = obj.optJSONObject("parameters") ?: JSONObject()
-            val reply = obj.optString("reply", "").trim().take(400)
+            val reply = obj.optString("reply", "").trim().take(700)
             val alarmPerm = listOf("com.android.alarm.permission.SET_ALARM")
-            when (obj.optString("intent")) {
+            val parsed: TaskPlan? = when (obj.optString("intent")) {
                 "open_app" -> {
                     val name = params.optString("name").trim().take(60)
                     if (name.isBlank()) null else plan(Action.OpenApp(name), "AI: Open $name")
@@ -96,17 +109,28 @@ Rules:
                     }
                     cmd?.let { plan(Action.Media(it), "AI: Music ${it.label}") }
                 }
+                "control_phone" -> {
+                    val goal = params.optString("goal").trim().take(300)
+                    if (!allowControl || goal.isBlank()) null
+                    else plan(Action.ControlPhone(goal), "AI: Control phone", risk = Risk.Medium)
+                }
                 "chat" -> if (reply.isBlank()) null else plan(Action.Chat(reply), "AI: Chat")
                 "unsupported" -> plan(Action.Declined(reply), "AI: Not supported")
                 else -> null
             }
+            // Phone actions get the AI's friendly lead-in; chat and refusals already are the reply.
+            parsed?.let { if (it.action.executable) it.copy(lead = reply.take(80)) else it }
         } catch (e: Exception) {
             null
         }
     }
 
-    private fun plan(action: Action, label: String, perms: List<String> = emptyList()) =
-        TaskPlan(UUID.randomUUID().toString(), action, label, Risk.Low, false, perms)
+    private fun plan(
+        action: Action,
+        label: String,
+        perms: List<String> = emptyList(),
+        risk: Risk = Risk.Low,
+    ) = TaskPlan(UUID.randomUUID().toString(), action, label, risk, false, perms)
 
     private companion object {
         val TOPICS = setOf("wifi", "bluetooth", "display", "sound", "battery", "location", "general")

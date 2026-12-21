@@ -165,7 +165,7 @@ fun DashboardScreen(
         ShriCard {
             Text("What you can say", style = MaterialTheme.typography.titleMedium)
             Text(
-                "Open YouTube. Set a 5 minute timer. Set an alarm for 7:30 am. Open wifi settings. Pause the music. " +
+                "Chat with SHRI like a friend and ask her anything (turn on AI in AI settings). Commands work too: Open YouTube. Set a 5 minute timer. Set an alarm for 7:30 am. Open wifi settings. Pause the music. " +
                     "Bengali works too, for example: ইউটিউব খোলো, ৫ মিনিটের টাইমার দাও।",
                 style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
                 modifier = Modifier.padding(top = 6.dp),
@@ -176,7 +176,7 @@ fun DashboardScreen(
                 modifier = Modifier.padding(top = 8.dp),
             )
             Text(
-                "SHRI doesn't check who is speaking yet, so only low-risk tasks exist. Messages, calls, payments and deleting are blocked.",
+                "SHRI doesn't check who is speaking yet. Risky steps always need your tap on Allow, and banking and payment apps are off limits.",
                 style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
                 modifier = Modifier.padding(top = 8.dp),
             )

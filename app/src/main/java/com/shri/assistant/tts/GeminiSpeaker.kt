@@ -32,7 +32,7 @@ class GeminiSpeaker {
         job = scope.launch {
             try {
                 val style = buildString {
-                    append("Warm, calm, friendly and confident, like a helpful personal assistant.")
+                    append("Speak like a close, cheerful girl friend: warm, natural and expressive, with real feeling, calm and caring. Never robotic.")
                     if (speed < 0.85f) append(" Speak slowly.")
                     if (speed > 1.15f) append(" Speak a little faster.")
                 }

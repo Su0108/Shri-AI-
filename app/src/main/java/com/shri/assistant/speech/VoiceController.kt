@@ -188,13 +188,14 @@ class VoiceController(private val context: Context) {
             var aiNote: String? = null
 
             // 2. Only what the rules can't place goes to the optional cloud AI (as text, never audio).
-            if (plan.action == Action.Unknown && aiReady()) {
+            val clearRule = plan.action.executable && text.trim().split(Regex("\\s+")).size <= 8
+            if (!clearRule && aiReady()) {
                 try {
                     val provider = ShriPrefs.aiProvider(context)
                     val key = SecretStore.load(context, provider)
                     if (key != null) {
                         val model = ShriPrefs.aiModel(context, provider)
-                        val planner = AiPlanner(AiProviders.build(provider, key, model))
+                        val planner = AiPlanner(AiProviders.build(provider, key, model), ShriPrefs.phoneControlEnabled(context))
                         val aiPlan = planner.plan(text, language, ShriPrefs.aiStyle(context), recent.toList())
                         if (aiPlan != null) plan = aiPlan
                         else aiNote = "The AI's answer wasn't usable, so SHRI used basic understanding."
@@ -223,16 +224,21 @@ class VoiceController(private val context: Context) {
             val idx = history.indexOfFirst { it.id == plan.id }
             if (idx >= 0) history[idx] = history[idx].copy(status = result.status, result = result.message)
             TaskStore.save(context, history)
-            reply = result.message
+            val spoken = if (plan.lead.isNotBlank() && result.status == TaskStatus.Completed) {
+                "${plan.lead} ${result.message}"
+            } else {
+                result.message
+            }
+            reply = spoken
             message = aiNote
 
-            recent.addLast(text to result.message)
-            while (recent.size > 3) recent.removeFirst()
+            recent.addLast(text to spoken)
+            while (recent.size > 8) recent.removeFirst()
 
             val finalState =
                 if (result.status == TaskStatus.Completed) AssistantState.Completed else AssistantState.Failed
             speaker.speak(
-                text = result.message,
+                text = spoken,
                 language = language,
                 settings = ShriPrefs.ttsSettings(context),
                 onStart = { state = AssistantState.Speaking },

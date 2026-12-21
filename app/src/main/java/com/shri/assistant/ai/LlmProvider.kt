@@ -1,5 +1,8 @@
 package com.shri.assistant.ai
 
+import android.content.Context
+import com.shri.assistant.data.SecretStore
+import com.shri.assistant.data.ShriPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -10,14 +13,15 @@ import java.net.URL
 
 /** Provider-independent interface: SHRI's planner only ever sees this. */
 interface LlmProvider {
-    suspend fun complete(system: String, user: String): String
+    /** [search] asks providers that support it to use live web search for current facts. */
+    suspend fun complete(system: String, user: String, search: Boolean = false): String
 }
 
 class LlmException(val code: Int, message: String) : Exception(message)
 
 /** Anthropic Messages API over plain HTTPS. The key is passed in, never stored here. */
 class AnthropicProvider(private val apiKey: String, private val model: String) : LlmProvider {
-    override suspend fun complete(system: String, user: String): String = withContext(Dispatchers.IO) {
+    override suspend fun complete(system: String, user: String, search: Boolean): String = withContext(Dispatchers.IO) {
         val body = JSONObject()
             .put("model", model)
             .put("max_tokens", 400)
@@ -60,8 +64,21 @@ class AnthropicProvider(private val apiKey: String, private val model: String) :
 
 /** Google Gemini API (generateContent). The key travels in a header, never in the URL. */
 class GeminiProvider(private val apiKey: String, private val model: String) : LlmProvider {
-    override suspend fun complete(system: String, user: String): String = withContext(Dispatchers.IO) {
+    override suspend fun complete(system: String, user: String, search: Boolean): String = withContext(Dispatchers.IO) {
         if (!Regex("[A-Za-z0-9._-]{3,80}").matches(model)) throw LlmException(400, "invalid model name")
+        if (search) {
+            try {
+                call(system, user, true)
+            } catch (e: LlmException) {
+                // If the search tool isn't accepted for this model, answer without it.
+                if (e.code == 400) call(system, user, false) else throw e
+            }
+        } else {
+            call(system, user, false)
+        }
+    }
+
+    private fun call(system: String, user: String, search: Boolean): String {
         val body = JSONObject()
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             .put(
@@ -71,12 +88,13 @@ class GeminiProvider(private val apiKey: String, private val model: String) : Ll
                         .put("parts", JSONArray().put(JSONObject().put("text", user))),
                 ),
             )
+        if (search) body.put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
         val conn = URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
             .openConnection() as HttpURLConnection
         try {
             conn.requestMethod = "POST"
             conn.connectTimeout = 10_000
-            conn.readTimeout = 30_000
+            conn.readTimeout = 40_000
             conn.doOutput = true
             conn.setRequestProperty("content-type", "application/json")
             conn.setRequestProperty("x-goog-api-key", apiKey)
@@ -99,7 +117,7 @@ class GeminiProvider(private val apiKey: String, private val model: String) : Ll
             if (parts != null) {
                 for (i in 0 until parts.length()) sb.append(parts.getJSONObject(i).optString("text"))
             }
-            sb.toString()
+            return sb.toString()
         } finally {
             conn.disconnect()
         }
@@ -116,6 +134,13 @@ object AiProviders {
 
     fun build(provider: String, key: String, model: String): LlmProvider =
         if (provider == GEMINI) GeminiProvider(key, model) else AnthropicProvider(key, model)
+
+    /** The provider chosen in AI settings, or null when no key is saved. */
+    fun fromPrefs(ctx: Context): LlmProvider? {
+        val provider = ShriPrefs.aiProvider(ctx)
+        val key = SecretStore.load(ctx, provider) ?: return null
+        return build(provider, key, ShriPrefs.aiModel(ctx, provider))
+    }
 }
 
 /** A short, key-free explanation suitable for showing to the owner. */
