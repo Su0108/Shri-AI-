@@ -59,7 +59,12 @@ class VoiceController(private val context: Context) {
     private val speaker = VoiceOut(context)
     private val executor = ActionExecutor(context)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-    private var language = "Banglish"
+    private var language = "Bengali"
+    private var tagOverride: String? = null
+    private var retriedTag = false
+
+    /** English or Bengali text for messages, following the chosen language. */
+    private fun tr(en: String, bn: String) = if (language == "English") en else bn
     private var cancelled = false
 
     init {
@@ -71,18 +76,21 @@ class VoiceController(private val context: Context) {
         TaskStore.clear(context)
     }
 
-    private fun recognitionTag(language: String) = when (language) {
-        "Bengali" -> "bn-BD"
-        "English" -> "en-US"
-        else -> "en-IN" // Banglish: the closest recognizer for Bengali-accented English
-    }
+    /** Bengali and Banglish both listen for Bengali; only "English" listens for English. */
+    private fun recognitionTag(language: String) = if (language == "English") "en-US" else "bn-BD"
 
     fun startListening(language: String) {
         if (state == AssistantState.Listening || state == AssistantState.Thinking ||
             state == AssistantState.Executing
         ) return
+        this.language = language
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-            fail("Speech recognition isn't available on this phone. Install or enable the Google app.")
+            fail(
+                tr(
+                    "Speech recognition isn't available on this phone. Install or enable the Google app.",
+                    "এই ফোনে কথা-থেকে-লেখা সেবা নেই। Google অ্যাপ ইনস্টল বা চালু করুন।",
+                ),
+            )
             return
         }
         speaker.stop()
@@ -93,18 +101,24 @@ class VoiceController(private val context: Context) {
         reply = null
         message = null
 
+        tagOverride = null
+        retriedTag = false
+        beginRecognition()
+    }
+
+    private fun beginRecognition() {
         val rec = recognizer ?: SpeechRecognizer.createSpeechRecognizer(context).also {
             it.setRecognitionListener(listener)
             recognizer = it
         }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, recognitionTag(language))
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, tagOverride ?: recognitionTag(language))
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
         }
-        message = "Starting the microphone..."
+        message = tr("Starting the microphone...", "মাইক্রোফোন চালু হচ্ছে...")
         rec.startListening(intent)
     }
 
@@ -123,7 +137,7 @@ class VoiceController(private val context: Context) {
         speaker.stop()
         partialText = null
         level = 0.3f
-        message = "Cancelled."
+        message = tr("Cancelled.", "বাতিল করা হয়েছে।")
         state = AssistantState.Idle
     }
 
@@ -157,7 +171,7 @@ class VoiceController(private val context: Context) {
 
     private fun handleResult(text: String?) {
         if (text.isNullOrBlank()) {
-            fail("I didn't catch that. Tap the button and try again.")
+            fail(tr("I didn't catch that. Tap the button and try again.", "বুঝতে পারিনি। বাটন চেপে আবার বলুন।"))
             return
         }
         transcript = text
@@ -167,7 +181,7 @@ class VoiceController(private val context: Context) {
         reply = null
 
         scope.launch {
-            val bengali = language == "Bengali"
+            val bengali = language != "English"
 
             // 1. Clear commands are understood on the phone, with no cloud call.
             var plan = CommandParser.parse(text)
@@ -237,17 +251,30 @@ class VoiceController(private val context: Context) {
             cancelled = false
             return
         }
+        // The first Bengali recognizer variant isn't available: try the Indian-Bengali one once.
+        if ((code == 12 || code == 13) && language != "English" && !retriedTag) {
+            retriedTag = true
+            tagOverride = "bn-IN"
+            beginRecognition()
+            return
+        }
         val text = when (code) {
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                "I didn't hear anything clear. Tap the button and try again."
+                tr("I didn't hear anything clear. Tap the button and try again.", "স্পষ্ট কিছু শুনতে পাইনি। বাটন চেপে আবার বলুন।")
             SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER ->
-                "Speech recognition needs an internet connection right now. Check your connection."
+                tr("Speech recognition needs an internet connection right now. Check your connection.", "এখন কথা বোঝার জন্য ইন্টারনেট লাগবে। সংযোগ দেখুন।")
             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-                "Microphone access is off. Turn it on in Android settings."
-            SpeechRecognizer.ERROR_AUDIO -> "The microphone could not be used. Another app may be using it."
-            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> "The speech service is busy. Wait a moment and try again."
-            12, 13 -> "This phone's speech service doesn't support the selected language yet. Try English."
-            else -> "Speech recognition stopped unexpectedly (code $code). Try again."
+                tr("Microphone access is off. Turn it on in Android settings.", "মাইক্রোফোনের অনুমতি বন্ধ। Android সেটিংস থেকে চালু করুন।")
+            SpeechRecognizer.ERROR_AUDIO ->
+                tr("The microphone could not be used. Another app may be using it.", "মাইক্রোফোন ব্যবহার করা যায়নি। অন্য কোনো অ্যাপ হয়তো ব্যবহার করছে।")
+            SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
+                tr("The speech service is busy. Wait a moment and try again.", "কথা বোঝার সেবা ব্যস্ত। একটু পরে আবার চেষ্টা করুন।")
+            12, 13 ->
+                tr(
+                    "This phone's speech service doesn't support the selected language yet. Try English.",
+                    "এই ফোনের Google অ্যাপে বাংলা কথা বোঝার ভাষা নেই। Google অ্যাপ আপডেট করুন, আর ফোনের Settings, Google, Voice এ বাংলা যোগ করুন।",
+                )
+            else -> tr("Speech recognition stopped unexpectedly (code $code). Try again.", "কথা বোঝা হঠাৎ থেমে গেছে (কোড $code)। আবার চেষ্টা করুন।")
         }
         fail(text)
     }

@@ -13,10 +13,10 @@ data class TtsSettings(
     val voiceName: String? = null,
 )
 
+/** Banglish is spoken Bengali too, so only "English" uses an English voice. */
 fun speechLocale(language: String): Locale = when (language) {
-    "Bengali" -> Locale.forLanguageTag("bn-BD")
     "English" -> Locale.US
-    else -> Locale.forLanguageTag("en-IN")
+    else -> Locale.forLanguageTag("bn-BD")
 }
 
 /** Thin wrapper over Android TextToSpeech. Callbacks always run on the main thread. */
@@ -57,11 +57,26 @@ class TtsSpeaker(context: Context, private val onReady: (() -> Unit)? = null) {
             onUnavailable("SHRI's voice engine isn't ready on this phone.")
             return
         }
-        val result = tts.setLanguage(locale)
-        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+        val candidates = if (locale.language == "bn") {
+            listOf(Locale.forLanguageTag("bn-BD"), Locale.forLanguageTag("bn-IN"), Locale.forLanguageTag("bn"))
+        } else {
+            listOf(locale)
+        }
+        var chosen: Locale? = null
+        for (c in candidates) {
+            val r = tts.setLanguage(c)
+            if (r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED) {
+                chosen = c
+                break
+            }
+        }
+        if (chosen == null) {
             onUnavailable(
-                "This phone has no ${locale.displayLanguage} voice installed. " +
-                    "Add one in Android settings under text-to-speech.",
+                if (locale.language == "bn") {
+                    "এই ফোনের টেক্সট-টু-স্পিচে বাংলা ভয়েস নেই। Settings, Text-to-speech output, Google, ভয়েস ডেটা ইনস্টল করুন, তারপর বাংলা নির্বাচন করুন। (No Bengali voice installed on this phone.)"
+                } else {
+                    "This phone has no ${locale.displayLanguage} voice installed. Add one in Android settings under text-to-speech."
+                },
             )
             return
         }

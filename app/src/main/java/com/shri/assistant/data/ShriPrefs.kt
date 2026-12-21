@@ -13,7 +13,7 @@ object ShriPrefs {
     fun isOnboarded(ctx: Context) = prefs(ctx).getBoolean("onboarded", false)
     fun setOnboarded(ctx: Context) = prefs(ctx).edit().putBoolean("onboarded", true).apply()
 
-    fun language(ctx: Context): String = prefs(ctx).getString("language", "Banglish") ?: "Banglish"
+    fun language(ctx: Context): String = prefs(ctx).getString("language", "Bengali") ?: "Bengali"
     fun setLanguage(ctx: Context, value: String) = prefs(ctx).edit().putString("language", value).apply()
 
     fun enrollmentConsent(ctx: Context) = prefs(ctx).getBoolean("enrollment_consent", false)

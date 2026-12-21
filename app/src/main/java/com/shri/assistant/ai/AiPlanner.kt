@@ -50,7 +50,7 @@ Intents and their parameters:
 Output format: {"intent": "...", "parameters": {...}, "reply": "..."}
 
 Rules:
-- "reply" is spoken aloud. Use the user's language: Bengali script for Bengali, English for English, and English for Banglish.
+- "reply" is spoken aloud. Use the user's language: Bengali script for Bengali and Banglish, English for English.
 - For phone actions, "reply" is ignored: do not claim anything has happened.
 - Style: $length. No markdown, no lists.
 - If unsure which intent fits, choose chat and ask a short clarifying question.

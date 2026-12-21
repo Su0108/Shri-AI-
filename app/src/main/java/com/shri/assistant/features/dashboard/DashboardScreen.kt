@@ -92,6 +92,12 @@ fun DashboardScreen(
             AssistantStatus(state)
         }
 
+        Text(
+            if (language == "English") "Language: English (change it in Voice settings)"
+            else "ভাষা: বাংলা (Voice settings থেকে বদলানো যায়)",
+            style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
+        )
+
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             SHRIVoiceOrb(state)
         }
