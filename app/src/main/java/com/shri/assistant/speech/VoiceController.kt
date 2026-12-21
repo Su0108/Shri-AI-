@@ -188,7 +188,7 @@ class VoiceController(private val context: Context) {
             var aiNote: String? = null
 
             // 2. Only what the rules can't place goes to the optional cloud AI (as text, never audio).
-            val clearRule = plan.action.executable && text.trim().split(Regex("\\s+")).size <= 8
+            val clearRule = plan.action.executable && text.trim().split(Regex("\\s+")).size <= (if (plan.action is com.shri.assistant.automation.Action.OpenApp && ShriPrefs.phoneControlEnabled(context)) 3 else 8)
             if (!clearRule && aiReady()) {
                 try {
                     val provider = ShriPrefs.aiProvider(context)
