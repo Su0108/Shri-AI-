@@ -24,6 +24,7 @@ class ActionExecutor(private val context: Context) {
         is Action.Media -> media(a.command, bn)
         is Action.NeedInfo -> needInfo(a.what, bn)
         is Action.ControlPhone -> PhoneAgent(context).run(a.goal, bn)
+        is Action.ReadScreen -> PhoneAgent(context).describeScreen(a.question, a.delaySeconds, bn)
         is Action.Chat -> ExecutionResult(TaskStatus.Completed, a.text)
         is Action.Declined -> ExecutionResult(
             TaskStatus.Cancelled,

@@ -36,6 +36,10 @@ object CommandParser {
         "পাঠাও", "পাঠান", "মেসেজ", "এসএমএস", "কল কর", "কল দাও", "ফোন কর", "ফোন দাও",
         "টাকা", "পেমেন্ট", "ডিলিট", "মুছ", "কিনে",
     )
+    private val SCREEN_WORDS = listOf("screen", "স্ক্রিন", "স্ক্রীন")
+    private val READ_WORDS = listOf(
+        "read", "what", "describe", "summar", "পড়", "কী আছে", "কি আছে", "কী লেখা", "কি লেখা", "বলো", "বলুন",
+    )
     private val TIMER_WORDS = listOf("timer", "টাইমার")
     private val ALARM_WORDS = listOf("alarm", "অ্যালার্ম", "এলার্ম", "আলার্ম", "অ্যালারাম")
     private val SETTING_WORDS = listOf("setting", "সেটিং")
@@ -101,6 +105,11 @@ object CommandParser {
                 "Set alarm %02d:%02d".format(time.first, time.second),
                 perms = listOf(SET_ALARM_PERMISSION),
             )
+        }
+
+        if (!openVerb && has(t, SCREEN_WORDS) && !has(t, listOf("shot", "শট")) && has(t, READ_WORDS)) {
+            val wait = (parseDuration(t) ?: 0).coerceAtMost(30)
+            return plan(Action.ReadScreen(raw.trim().take(200), wait), "Read screen", Risk.Medium)
         }
 
         mediaCommand(t, openVerb)?.let { return plan(Action.Media(it), "Music: ${it.label}") }

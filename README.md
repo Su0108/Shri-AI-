@@ -129,3 +129,11 @@ is a later, consent-only feature and is not built.
 - Not built yet: "Hey SHRI" wake word and always-on background service (next step).
 - Open limitation: no speaker verification yet (Phase 3B), so anyone who can speak to the phone
   can start tasks; risky steps still need a tap on Allow.
+
+## Screen reading
+
+"What's on the screen?" (rule or AI intent `read_screen`) -> `PhoneAgent.describeScreen`.
+Needs Phone control. Password fields are hidden, money/security screens are refused. The screen text
+is sent to the AI provider to answer; without an AI key the raw text is read aloud. SHRI cannot read
+pictures or video (no OCR/vision yet) or secure windows. While SHRI's own app is in front it asks you
+to use "after N seconds" and open the other app, until the Hey SHRI wake word exists.

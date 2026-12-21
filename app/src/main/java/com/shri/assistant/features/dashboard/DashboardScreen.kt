@@ -166,7 +166,7 @@ fun DashboardScreen(
             Text("What you can say", style = MaterialTheme.typography.titleMedium)
             Text(
                 "Chat with SHRI like a friend and ask her anything (turn on AI in AI settings). Commands work too: Open YouTube. Set a 5 minute timer. Set an alarm for 7:30 am. Open wifi settings. Pause the music. " +
-                    "Bengali works too, for example: ইউটিউব খোলো, ৫ মিনিটের টাইমার দাও।",
+                    "Bengali works too, for example: ইউটিউব খোলো, ৫ মিনিটের টাইমার দাও। To make SHRI read another app's screen (needs Phone control), say: ৫ সেকেন্ড পরে স্ক্রিনে কী আছে বলো, then open that app. The screen text is sent to the AI to explain it.",
                 style = MaterialTheme.typography.bodyMedium, color = ShriColors.TextSecondary,
                 modifier = Modifier.padding(top = 6.dp),
             )

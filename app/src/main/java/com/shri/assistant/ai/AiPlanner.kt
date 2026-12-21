@@ -39,7 +39,8 @@ class AiPlanner(private val provider: LlmProvider, private val allowControl: Boo
             "Talk the way a friend talks: usually two to four short spoken sentences. Go longer only when the question really needs it."
         }
         val control = if (allowControl) {
-            """- control_phone: {"goal": "<what to do on the phone screen, in the user's words>"} for tasks inside other apps that the fixed intents can't do, such as sending a message, searching inside an app, changing a setting or filling a form. SHRI then does it step by step on screen and asks the owner before risky taps."""
+            """- control_phone: {"goal": "<what to do on the phone screen, in the user's words>"} for tasks inside other apps that the fixed intents can't do, such as sending a message, searching inside an app, changing a setting or filling a form. SHRI then does it step by step on screen and asks the owner before risky taps.
+- read_screen: {"question": "<what the user wants to know about what is on the screen right now>", "after_seconds": <0 to 30>} when they ask you to read, describe or explain the current screen. If they want you to look at another app, they say after how many seconds."""
         } else {
             ""
         }
@@ -113,6 +114,17 @@ Rules:
                     val goal = params.optString("goal").trim().take(300)
                     if (!allowControl || goal.isBlank()) null
                     else plan(Action.ControlPhone(goal), "AI: Control phone", risk = Risk.Medium)
+                }
+                "read_screen" -> {
+                    if (!allowControl) null
+                    else plan(
+                        Action.ReadScreen(
+                            params.optString("question").trim().take(200).ifBlank { "What is on the screen?" },
+                            params.optInt("after_seconds", 0).coerceIn(0, 30),
+                        ),
+                        "AI: Read screen",
+                        risk = Risk.Medium,
+                    )
                 }
                 "chat" -> if (reply.isBlank()) null else plan(Action.Chat(reply), "AI: Chat")
                 "unsupported" -> plan(Action.Declined(reply), "AI: Not supported")

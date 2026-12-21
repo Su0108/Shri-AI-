@@ -22,6 +22,8 @@ sealed class Action(val executable: Boolean = true) {
     data class Media(val command: MediaCommand) : Action()
     /** Do a task on screen through the accessibility service (step by step, with safety gates). */
     data class ControlPhone(val goal: String) : Action()
+    /** Read what is on the screen and answer about it. [delaySeconds] lets the owner open another app first. */
+    data class ReadScreen(val question: String, val delaySeconds: Int = 0) : Action()
     data class NeedInfo(val what: String) : Action(false)
     /** A spoken answer with no phone action (only produced by the AI planner). */
     data class Chat(val text: String) : Action(false)
